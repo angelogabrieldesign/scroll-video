@@ -9,7 +9,7 @@ tour de apartamento, carro passando, produto girando, filme em capítulos, objet
 - **Conversores** com ffmpeg: computador + celular (vertical, leve) + capas, filme costurado de vários vídeos, vídeo com transparência para Safari.
 - **Seis landings de exemplo** em [`demos/`](demos), com os vídeos.
 
-> **Pedágio:** a skill é grátis. O pedágio não custa nada: é só seguir o [@mongarde_ no X](https://x.com/mongarde_),
+> **Pedágio:** a skill é grátis. O pedágio não custa nada: é só seguir o [@mongarde no X](https://x.com/mongarde),
 > onde saem as próximas ferramentas e skills.
 
 ## Exemplos
