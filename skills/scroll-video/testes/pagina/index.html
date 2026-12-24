@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>scroll-video: página de teste</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/engine/scroll-video.css">
+<style>
+  /* Página de conferência do motor. A mídia (/media/) é gerada na hora pelo navegador.test.mjs. */
+  body { margin: 0; font: 18px/1.5 system-ui, sans-serif; color: #14201c; background: #eef1ec; }
+  .texto { box-sizing: border-box; min-height: 300vh; padding: 8vw; max-width: 60ch; }
+  .sv { color: #fff; background: #14201c; }
+  .sv-sticky::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(10 20 16 / .55); }
+  .sv-step { max-width: 28ch; transition: opacity .2s linear; } /* a página precisa conseguir mandar no motor */
+  .sv-step h2 { margin: 0; font-size: clamp(28px, 5vw, 56px); line-height: 1.1; }
+  .sv-step a { color: inherit; }
+  .sv-pinned .sv-step { position: absolute; left: 8vw; bottom: 14vh; }
+</style>
+</head>
+<body>
+<section class="sv" id="abre" data-src="/media/hero.mp4" data-src-mobile="/media/hero-m.mp4" data-length="400">
+  <div class="sv-sticky">
+    <picture class="sv-poster"><source media="(orientation: portrait) and (max-width: 900px)" srcset="/media/hero-m.jpg"><img src="/media/hero.jpg" alt=""></picture>
+    <div class="sv-step" data-from="-0.01" data-to="0.3"><h2>Abertura</h2><p>Primeiro texto da seção.</p></div>
+    <div class="sv-step" data-from="0.35" data-to="0.65"><h2>Meio</h2><p>Segundo texto, com <a href="#fim">um link</a>.</p></div>
+    <div class="sv-step" data-from="0.7" data-to="1.01"><h2>Final</h2><p>Terceiro texto da seção.</p></div>
+  </div>
+</section>
+<div class="texto"><p>Texto entre as seções.</p></div>
+
+<section class="sv" id="meio" data-src="/media/longe.mp4" data-poster="/media/longe.jpg" data-speed="1">
+  <div class="sv-sticky">
+    <noscript><img class="sv-media sv-poster" src="/media/longe.jpg" alt=""></noscript>
+    <div class="sv-step" data-from="0" data-to="0.45"><h2>Longe, um</h2></div>
+    <div class="sv-step" data-from="0.5" data-to="1"><h2>Longe, dois</h2></div>
+  </div>
+</section>
+<div class="texto"><p>Texto entre as seções.</p></div>
+
+<section class="sv" id="falha" data-src="/media/nao-existe.mp4" data-length="300">
+  <div class="sv-sticky">
+    <picture class="sv-poster"><img src="/media/falha.jpg" alt="" loading="lazy"></picture>
+    <div class="sv-step" data-from="0" data-to="0.45"><h2>Falha, um</h2></div>
+    <div class="sv-step" data-from="0.5" data-to="1"><h2>Falha, dois</h2></div>
+  </div>
+</section>
+<div class="texto"><p>Texto entre as seções.</p></div>
+
+<section class="sv" id="recorte" data-alpha="stacked" data-src="/media/recorte.mp4" data-length="300">
+  <div class="sv-sticky">
+    <picture class="sv-poster"><img src="/media/recorte.png" alt="" loading="lazy"></picture>
+    <div class="sv-frame"></div>
+    <div class="sv-step" data-from="0" data-to="1"><h2>Recorte</h2></div>
+  </div>
+</section>
+<div class="texto"><p>Texto entre as seções.</p></div>
+
+<section class="sv" id="quadros" data-frames="/media/q_" data-count="12" data-ext="jpg" data-timemap="0:0,0.5:0.2,1:1" data-length="300">
+  <div class="sv-sticky"><div class="sv-step" data-from="0" data-to="1"><h2>Quadros</h2></div></div>
+</section>
+<footer class="texto" id="fim"><p>Fim da página.</p></footer>
+<script src="/engine/scroll-video.js"></script>
+</body>
+</html>

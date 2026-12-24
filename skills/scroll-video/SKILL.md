@@ -1,93 +1,89 @@
 ---
 name: scroll-video
-description: Transforma qualquer vídeo em fundo de landing page que anda conforme a pessoa rola a página (tour de apartamento, carro passando, produto girando). Converte o vídeo com ffmpeg (computador + celular + capas), monta a página com o motor scroll-video.js (zero dependências) e testa. Use quando o usuário digitar /scroll-video, pedir "vídeo no scroll", "vídeo que anda com o scroll", "scroll scrubbing", "landing estilo Apple/arquiteto/carro com vídeo", ou mandar um vídeo para virar landing page. Também serve sem vídeo: busca um no Pexels.
+description: "Vídeo que anda conforme a pessoa rola a página: produto girando, peça sendo impressa, drone chegando na praia, tour de um espaço. Converte o vídeo (computador, celular e capas), monta a seção com motor próprio sem dependências e testa. AVALIE em todo site ou landing page nova do Ângelo, sem esperar pedido, junto com cara-propria e frontend-design, e use quando existir vídeo próprio, do cliente ou licenciado em tomada contínua. Use também quando ele disser 'vídeo no scroll', 'vídeo que anda com a rolagem', 'estilo Apple', 'peça girando no site', digitar /scroll-video ou mandar um vídeo para virar página. Não serve para página de serviço rápido (links, pedido, calculadora, painel) nem para vídeo com cortes."
 ---
 
-# Scroll Video
+# scroll-video
 
-O vídeo fica preso na tela (`position: sticky`) e o scroll define o `currentTime`. O MP4 é baixado
-inteiro para a memória e codificado com keyframe a cada 8 quadros: a busca leva 0–7 ms, em 1080p,
-decodificada por hardware. Celular em pé recebe uma versão vertical leve (3–5 MB).
+O vídeo fica no lugar e a rolagem escolhe o quadro. O MP4 é codificado com um quadro-chave a cada 8,
+então a troca é imediata. Roda no Mac e no Windows: só Node e ffmpeg.
 
-```
-SV=~/.claude/skills/scroll-video/engine
-```
+`<skill>` é a pasta deste arquivo (`~/.claude/skills/scroll-video`; no Windows,
+`%USERPROFILE%\.claude\skills\scroll-video`).
 
-## 1. Escolha do caminho (pergunte só se o usuário não disse)
+## Regras do Ângelo (valem acima de tudo)
 
-- **Página avulsa** (padrão): HTML + CSS + o motor, numa pasta. Serve para qualquer hospedagem.
-- **Pelo PageCraft**: se o usuário usa o PageCraft (skill `pagecraft`), o efeito já existe lá:
-  Efeitos → Seção → **Vídeo no scroll** → Subir vídeo. Nesse caso abra o PageCraft na página e
-  explique esses 4 cliques; não monte nada à mão.
+1. **Avalie sempre, use quando couber.** Em todo site novo, diga em uma linha se cabe e por quê. Cabe quando
+   ver a coisa em movimento convence mais que uma foto. No máximo **uma seção por página**.
+2. **De onde vem o vídeo:** dele, do cliente (com autorização de quem aparece) ou licenciado, com o ok dele.
+   Nunca baixe de banco de vídeo driblando bloqueio. Sem vídeo, siga com foto e diga qual gravação resolveria.
+   Gerar por IA (Higgsfield, Magnific) só com o "pode" dele: aprovar em 480p e subir com `upscale-video`.
+3. **Identidade aprovada manda.** Esta skill só resolve o movimento: cor, letra e composição vêm da identidade
+   do projeto ou da `cara-propria`. Site no ar: propor na prévia, não aplicar.
+4. **Conteúdo não depende do vídeo.** Todo texto e botão existe no HTML e é lido com o vídeo parado.
+5. **Peso:** 720p e até 3 MB por arquivo. Mais que isso, só com motivo.
+6. **Prévia aberta para ele antes de publicar**, e revisão do Codex no código.
 
-## 2. O vídeo
+## 1. O vídeo
 
-- **O usuário mandou um arquivo**: use-o. Bom para o efeito = câmera andando, lenta, contínua,
-  sem cortes (gimbal, drone, travelling). Vídeo com cortes ou parado fica estranho: avise.
-- **Sem vídeo**: busque no Pexels. A página de busca do Pexels bloqueia robôs (403); faça assim:
-  1. `WebSearch` com `allowed_domains: ["pexels.com"]` (ex.: "pexels video apartment interior walkthrough")
-     e pegue o ID do fim da URL (`/video/nome-do-video-7578546/` → `7578546`).
-  2. Baixe pelo redirecionamento de download (funciona sem chave):
-     `curl -sL -A "Mozilla/5.0" -o video.mp4 "https://www.pexels.com/download/video/7578546/"`
-  3. Antes de escolher, olhe o vídeo: `ffmpeg -i video.mp4 -vf "fps=8/$(ffprobe -v error -show_entries format=duration -of csv=p=0 video.mp4),scale=320:-1,tile=4x2" -frames:v 1 folha.jpg` e leia `folha.jpg`.
-  4. Credite no rodapé: `Vídeo: Pexels <ID>` com o link.
-  Testados e bons: casa por dentro 7578546 e 7578552; carro esportivo 32098956 (4K) e 5309351 (detalhes).
+Bom: uma tomada só, câmera andando devagar e sem parar, 6 a 10 segundos, 1080p ou mais, assunto no centro
+(o celular corta as laterais), sem texto, logo ou música. Peça o arquivo original (Drive ou cabo, não
+WhatsApp). Vídeo com cortes ou parado fica estranho: avise.
 
-## 3. Converter
+Antes de aceitar, olhe uma folha de quadros (`transcrever-video` gera) e escolha o trecho.
+Dado de cliente aparecendo no vídeo: censure antes.
 
-```bash
-$SV/make-video.sh entrada.mp4 pagina/media/hero.mp4 1920 30
-#                 entrada     saída                 largura fps [crf=22] [início] [fim]
-```
-Gera `hero.mp4` (computador), `hero-m.mp4` (celular, recorte central 9:16), `hero.jpg` e `hero-m.jpg`
-(capas), e imprime o `data-length` para velocidade 1×. Recorte o trecho útil com [início] [fim]:
-cada segundo custa ~0,7 MB. Se o assunto sai do centro no celular, rode com `MOBILE=fit`.
-Sem ffmpeg: `brew install ffmpeg` (peça ao usuário).
-
-### Vários vídeos → um filme (capítulos)
-
-Quando nenhum vídeo sozinho conta a história (ex.: prédio → armazém → caminhão → estrada → porto),
-costure trechos num filme contínuo com dissolves, sem corte seco, que funciona rolando para os dois lados:
+## 2. Converter
 
 ```bash
-$SV/make-film.sh filme.mp4 4.8 0.8 graphite 'drone.mp4!r' 'armazem.mp4@6-16' doca.mp4 'estrada.mp4@0-16.5' 'porto.mp4@24-60'
-#                saída     seg  fade cor     trechos: arquivo[@início-fim][!r = ao contrário]
+node "<skill>/engine/make-video.mjs" entrada.mp4 pagina/media/hero.mp4
+#    <entrada> <saida.mp4> [largura=1280] [fps=30] [crf=auto] [inicio=0] [fim=] [--mobile crop|fit]
 ```
-Cada trecho vira um capítulo de `seg` segundos, com a mesma correção de cor (`graphite`, `warm`, `cool`, `none`).
-Ele imprime o progresso 0–1 de cada capítulo: use nos `data-from`/`data-to`. Depois passe o filme
-pelo `make-video.sh`. Imagem aérea cheia de detalhe pesa: se passar de ~25 MB, use crf 26
-(visualmente igual). Referência: [`demos/ludi`](../../demos/ludi) (5 capítulos, CTA dentro do filme).
 
-## 4. Montar a página
+Gera `hero.mp4`, `hero-m.mp4` (celular, recorte vertical) e as capas `hero.jpg` e `hero-m.jpg`, e imprime o
+`data-length`. Se passar de 3 MB ele avisa: corte o trecho ou baixe o fps. Se o assunto sai do centro no
+celular, use `--mobile fit`. Sem ffmpeg: `brew install ffmpeg` (Mac) ou `winget install Gyan.FFmpeg` (Windows).
 
-Copie `scroll-video.js` e `scroll-video.css` para a pasta da página. Estrutura:
+Vários vídeos em um filme contínuo, sem corte seco:
+
+```bash
+node "<skill>/engine/make-film.mjs" filme.mp4 4.8 0.8 none "a.mp4!r" "b.mp4@6-16" c.mp4
+#    <saida> <segundos por trecho> <dissolve> <none|graphite|warm|cool> trechos: arquivo[@início-fim][!r = ao contrário]
+```
+
+Ele imprime o trecho 0–1 de cada capítulo (use em `data-from`/`data-to`). Depois passe o filme no `make-video.mjs`.
+Use sempre aspas duplas: o Windows não entende as simples.
+
+## 3. Montar
+
+Copie `scroll-video.js` e `scroll-video.css` para o projeto, seguindo a regra de nome e cache do site.
 
 ```html
 <link rel="stylesheet" href="scroll-video.css">
-<section class="sv" data-src="media/hero.mp4" data-poster="media/hero.jpg"
-         data-src-mobile="media/hero-m.mp4" data-poster-mobile="media/hero-m.jpg" data-length="625">
+<section class="sv" data-src="media/hero.mp4" data-src-mobile="media/hero-m.mp4"
+         data-poster="media/hero.jpg" data-poster-mobile="media/hero-m.jpg" data-length="300">
   <div class="sv-sticky">
-    <div class="sv-step" data-from="-0.01" data-to="0.14">Título de abertura</div>
-    <div class="sv-step" data-from="0.18" data-to="0.38">Capítulo 1</div>
-    <!-- … -->
+    <picture class="sv-poster">
+      <source media="(orientation: portrait) and (max-width: 900px)" srcset="media/hero-m.jpg">
+      <img src="media/hero.jpg" alt="" loading="lazy">
+    </picture>
+    <div class="sv-step" data-from="-0.01" data-to="0.45">Primeiro texto</div>
+    <div class="sv-step" data-from="0.5" data-to="1">Segundo texto</div>
   </div>
 </section>
-<script src="scroll-video.js"></script>
+<script src="scroll-video.js" defer></script>
 ```
 
-- `data-length` (vh) = velocidade. Use o número que o `make-video.sh` imprimiu (1×); mais rápido =
-  menor. Ou use `data-speed="1"` sem `data-length` e o motor calcula sozinho.
-- `.sv-step` aparece entre `data-from` e `data-to` (0–1 do trecho). **Olhe os quadros do vídeo** e
-  case cada texto com o que aparece na tela naquele momento (escada quando aparece a escada).
-  Deixe ~0,04 de folga entre um passo e outro.
-- `--p` (progresso) e `--load` ficam no `<section>` para barras de progresso; o evento
-  `sv:progress` ({progress, time, duration}) serve para contadores e HUDs.
-- Pode ter vários `.sv` na página; só o primeiro baixa na hora, os outros quando chegam perto.
-- Texto sobre vídeo: sempre com gradiente por baixo (`.sv-sticky::after` com `z-index:-1`).
-- Para o visual da página, siga as skills de design disponíveis (taste-skill, aura-farming,
-  impeccable); este efeito só resolve o vídeo.
-
-Referência pronta (duas landings completas): [`demos/casa-mirante`](../../demos/casa-mirante) e `rosso`.
+- Na primeira tela da página, tire o `loading="lazy"` da capa.
+- **CSS que sobrepõe textos fica sob `.sv-pinned`** (ex.: `.sv-pinned .sv-step { position: absolute; }`). Fora
+  dele os textos ficam em fluxo normal, um embaixo do outro, e é assim que aparecem no celular e parados.
+- **Celular:** a seção não prende a tela; o vídeo avança enquanto ela passa. Prender só com `data-pin-mobile`
+  e motivo. "Celular" é até 900px de largura ou aparelho de toque deitado.
+- `data-length` (em vh) é a velocidade: maior = mais devagar. `data-speed="1"` calcula sozinho.
+- Case cada texto com o que aparece no quadro. Deixe uns 0,04 de folga entre um e outro.
+- Texto sobre vídeo precisa de fundo que garanta contraste de 4,5:1 em **todos** os quadros do trecho.
+- Classes: `.sv-on` (ligado), `.sv-pinned` (preso), `.sv-static` (parado), `.is-failed` (falhou).
+  `--p` e `--load` ficam no `<section>`; o evento `sv:progress` traz `{progress, smooth, time, duration}`.
 
 ### Vídeo como elemento do layout (o quadro muda de tamanho, posição e recorte)
 
@@ -100,25 +96,30 @@ Para ir além de "vídeo de fundo + texto trocando" (motor v3):
   Nada de transição CSS por tempo: senão o texto descola do vídeo ao rolar rápido.
 - `data-timemap="0:0,0.35:0.4,0.39:0.47,0.51:0.51,…"` cria pausas (o vídeo anda devagar num trecho)
   e segura o último quadro no fim (`0.93:1,1:1`).
-- `data-reduced="static"`: com reduced motion o vídeo nem baixa; a página mostra os capítulos como
-  composições estáticas (`.sv-static`, uma imagem por capítulo).
-- Falha do vídeo: o section ganha `.is-failed` e o evento `sv:error` → troque por fotos dos capítulos.
-- O motor já cuida de: abrir/recarregar no meio (vai direto ao quadro certo), redimensionar a janela
-  no meio (mantém o mesmo ponto do filme) e a barra do celular (não mexe no scroll).
-Referência completa com testes: [`demos/origin`](../../demos/origin) (keyframes DESK/MOB no fim do HTML).
+- Movimento reduzido, economia de dados e página sem JavaScript já mostram a versão parada (`.sv-static`),
+  sem baixar o vídeo. Nela não há `sv:progress`: o layout parado precisa ficar bom só com CSS.
+- Falha do vídeo: ficam a capa e os textos; o section ganha `.is-failed` e dispara `sv:error`.
+- O motor já cuida de: abrir/recarregar no meio (vai direto ao quadro certo), redimensionar a
+  janela e a barra do celular, sem nunca mexer na rolagem da pessoa.
+- Com `.sv-frame`, a capa vai dentro dele.
 
-## 5. Testar antes de entregar
+## 4. Conferir antes de mostrar
 
-Sirva a pasta (`python3 -m http.server 8787 --bind 127.0.0.1`, fora do sandbox) e confira com
-screenshots em vários pontos do scroll, no desktop (1440×900) e no celular (390×844): o vídeo muda
-de quadro, os textos entram na hora certa, a versão de celular carrega. O Safari é o navegador mais
-exigente com vídeo: o servidor de produção precisa responder `Range` (qualquer CDN/hospedagem
-estática responde; o `http.server` do Python não, mas o motor baixa o arquivo inteiro e não depende disso).
+Navegador **sem janela**, com `--use-mock-keychain --password-store=basic`. Confira a 1440×900 e 390×844:
 
-## Ao entregar
+- o quadro muda ao rolar e cada texto entra na hora certa;
+- com movimento reduzido e sem JavaScript: capa e todos os textos, sem espaço vazio, sem baixar o vídeo;
+- vídeo com nome errado: continuam a capa e os textos;
+- sem rolagem horizontal e sem erro no console;
+- depois, a medição da `cara-propria` e, em página pública, `cloudflare:web-perf`.
 
-Diga: onde está a pasta, o tamanho dos vídeos (computador/celular) e que a pasta `media/` sobe junto
-com o HTML. Mostre como mudar a velocidade (`data-length`).
+Chrome sem janela **não prova** Safari nem iPhone. Diga isso e peça para o Ângelo abrir nos dele.
+Mexeu no motor ou nos scripts? Rode `node --test` dentro de `<skill>` (Node 22+, ffmpeg e Chrome).
+
+## 5. Ao entregar
+
+Diga o tamanho dos arquivos, de quem é o vídeo e o que falta conferir no Safari e no iPhone. A pasta `media/`
+sobe junto com o HTML.
 
 ## Objetos "3D" por cima da página (vídeo com transparência)
 
@@ -127,7 +128,7 @@ o layout, girando conforme o scroll. O Safari não tem WebM transparente, então
 empilhado**: cor em cima, máscara embaixo, montado num canvas WebGL pelo motor.
 
 ```bash
-node $SV/make-alpha.mjs objeto.mp4 media/cup.mp4 --key warm --track --circle --disk 5 --size 900 --crop 1.12 --shadow 0 --start 10.5
+node "<skill>/engine/make-alpha.mjs" objeto.mp4 media/cup.mp4 --key warm --track --circle --disk 5 --size 900 --crop 1.12 --shadow 0 --start 10.5
 #   --key green|blue|warm|brown   fundo a tirar (warm = objeto quente em fundo frio; brown = grão em fundo claro)
 #   --track    segue o objeto (centro suavizado)     --clean / --erode N   tira ilhas / auréola
 #   --circle --disk N   objeto redondo visto de cima: borda = círculo ajustado (contorno liso, sem alça)
@@ -146,4 +147,8 @@ Depois converta a capa/sprites para WebP (`cwebp -q 84 -alpha_q 92`): ~10× meno
 - **Confira o recorte em tamanho real** (composição sobre fundo claro E escuro) antes de montar a
   página: borda serrilhada só aparece grande. Se o chroma não separa (esmalte parecido com o fundo),
   troque a borda por geometria (`--disk`) em vez de insistir no key.
-Referência: [`demos/torra`](../../demos/torra).
+
+## Crédito
+
+Adaptada de [matheusmongarde/scroll-video](https://github.com/matheusmongarde/scroll-video), MIT,
+© 2026 Matheus Bueno Mongarde. O aviso de licença acompanha qualquer cópia do motor.

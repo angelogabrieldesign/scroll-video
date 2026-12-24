@@ -22,24 +22,38 @@
  *
  * O vídeo sai com altura dobrada (size × 2·size). Na página: <section class="sv" data-alpha="stacked">.
  */
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
+import { abre, confereEntrada, confereFerramentas, pastaTemporaria } from './comum.mjs';
 
 const args = process.argv.slice(2);
-const [IN, OUT] = args;
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const KEY = opt('key', 'green'), TRACK = !!opt('track', false), SIZE = +opt('size', 960), CROP = +opt('crop', 1);
 const SHADOW = +opt('shadow', 0.5), START = +opt('start', 0), END = +opt('end', 0), FPS = +opt('fps', 30), CRF = +opt('crf', 20);
 const STILL = opt('still', null);
+// as duas ordens valem: "entrada saida.png --still 3" e "entrada --still 3 saida.png"
+const IN = args[0], OUT = args[1]?.startsWith('--') && STILL !== null ? args[args.indexOf('--still') + 2] : args[1];
 const ERODE = +opt('erode', 0), CLEAN = !!opt('clean', false), CIRCLE = !!opt('circle', false), CORE = +opt('core-light', 0);
 const DISK = +opt('disk', 0);   // --disk N: borda = círculo perfeito (raio medido − N px), sem alça; contorno liso
 let diskR = 0, diskX = 0, diskY = 0;
-if (!IN || !OUT) { console.log('uso: node make-alpha.mjs entrada saida.mp4 [--key warm --track --size 960 --shadow 0.5]'); process.exit(1); }
+if (!IN || !OUT || OUT.startsWith('--')) { console.log('uso: node make-alpha.mjs entrada saida.mp4 [--key warm --track --size 960 --shadow 0.5]'); process.exit(1); }
 
-const run = (cmd, a, opts = {}) => spawn(cmd, a, { stdio: ['pipe', 'pipe', 'inherit'], ...opts });
+const falha = (m) => { console.error(`erro: ${m}`); process.exit(1); };
+try { await confereFerramentas(); confereEntrada(IN, [OUT]); } catch (e) { falha(e.message); }
+const PARTE = path.join(pastaTemporaria(path.dirname(path.resolve(OUT))), 'parte' + path.extname(OUT));   // só vira OUT quando ficou pronto
+const run = (cmd, a) => {
+  const p = abre(cmd, a, ['pipe', 'pipe', 'inherit']);
+  p.stdin.on('error', () => {});                            // quem avisa é o código de saída
+  p.on('error', (e) => falha(`${cmd}: ${e.message}`));
+  p.on('close', (codigo) => { if (codigo !== 0) falha(`${cmd} parou com erro (${codigo})`); });
+  return p;
+};
 const probe = () => new Promise((res) => {
-  const p = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-show_entries', 'format=duration', '-of', 'json', IN]);
-  let s = ''; p.stdout.on('data', (d) => (s += d)); p.on('close', () => { const j = JSON.parse(s); res({ w: j.streams[0].width, h: j.streams[0].height, d: +j.format?.duration || 0 }); });
+  const p = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation:format=duration', '-of', 'json', IN]);
+  let s = ''; p.stdout.on('data', (d) => (s += d)); p.on('close', () => { const j = JSON.parse(s || '{}'); const v = j.streams?.[0];
+    if (!v) return falha(`sem vídeo dentro de ${IN}`);
+    const deitado = (v.side_data_list || []).some((x) => Math.abs(x.rotation || 0) % 180 === 90);   // celular em pé: o ffmpeg já entrega girado
+    res({ w: deitado ? v.height : v.width, h: deitado ? v.width : v.height, d: +j.format?.duration || 0 }); });
 });
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -113,11 +127,11 @@ const src = frames(W, H, `fps=${FPS}`, STILL ? ['-ss', String(STILL === true ? 0
 
 let enc, pngOut;
 if (STILL) {
-  pngOut = run('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${side}x${side}`, '-i', '-', '-vf', `scale=${outSide}:${outSide}:flags=lanczos`, '-frames:v', '1', OUT]);
+  pngOut = run('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${side}x${side}`, '-i', '-', '-vf', `scale=${outSide}:${outSide}:flags=lanczos`, '-frames:v', '1', PARTE]);
 } else {
   enc = run('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${side}x${side * 2}`, '-r', String(FPS), '-i', '-',
     '-vf', `scale=${outSide}:${outSide * 2}:flags=lanczos,format=yuv420p`, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', String(CRF),
-    '-g', '8', '-keyint_min', '8', '-sc_threshold', '0', '-bf', '0', '-movflags', '+faststart', OUT]);
+    '-g', '8', '-keyint_min', '8', '-sc_threshold', '0', '-bf', '0', '-movflags', '+faststart', PARTE]);
 }
 
 let n = 0;
@@ -266,6 +280,8 @@ for (let f; (f = await src.next());) {
 const sink = STILL ? pngOut : enc;
 sink.stdin.end();
 await new Promise((r) => sink.on('close', r));
+if (!STILL && !n) falha('nenhum quadro no trecho pedido');
+fs.renameSync(PARTE, OUT);
 if (!STILL) {
   const mb = (fs.statSync(OUT).size / 1048576).toFixed(1);
   console.log(`\r${OUT}: ${n} quadros · ${outSide}×${outSide * 2} (cor em cima, máscara embaixo) · ${mb} MB`);

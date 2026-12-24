@@ -1,18 +1,36 @@
-/* scroll-video.css — estrutura mínima. O visual fica com a página. */
-.sv { position: relative; height: var(--sv-length, 500vh); }
-.sv-sticky {
-  position: sticky; top: 0; height: 100vh; height: 100lvh;
-  overflow: hidden; isolation: isolate;
+/* scroll-video.css: estrutura mínima. O visual fica com a página.
+   MIT, © 2026 Matheus Bueno Mongarde.
+   Sem classe nenhuma do motor, isto já é a versão parada: capa e todos os textos legíveis, sem altura vazia.
+   Altura e sticky só existem com .sv-pinned, que o scroll-video.js põe quando liga. */
+.sv { position: relative; }
+.sv-sticky { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate; }
+
+/* parado e solto: textos um embaixo do outro. O !important vence o CSS da página que os sobrepõe no modo preso. */
+:where(.sv:not(.sv-pinned) > .sv-sticky) {
+  box-sizing: border-box; padding: clamp(24px, 6vw, 96px);
+  display: flex; flex-direction: column; justify-content: space-evenly; gap: clamp(32px, 8vh, 96px);
 }
-.sv-media {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  display: block; z-index: -1; object-fit: cover;
-  opacity: 0; transition: opacity .6s ease;
-  pointer-events: none;
+.sv:not(.sv-pinned) .sv-step {
+  position: relative !important; inset: auto !important; transform: none !important;
+  opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
 }
-.sv.is-ready .sv-media { opacity: 1; }
-.sv-step {
+
+/* preso. O :where mantém o peso baixo: um .sv-step { … } da página continua mandando */
+.sv:where(.sv-pinned) { height: var(--sv-length, 500vh); }
+:where(.sv.sv-pinned) > .sv-sticky { position: sticky; top: 0; height: 100vh; height: 100lvh; }
+:where(.sv.sv-pinned) .sv-step {
   opacity: 0; pointer-events: none;
   transition: opacity .5s ease, transform .7s cubic-bezier(.2,.7,.2,1);
 }
-.sv-step.is-active { opacity: 1; pointer-events: auto; }
+:where(.sv.sv-pinned) .sv-step.is-active { opacity: 1; pointer-events: auto; }
+:where(.sv.sv-pinned) .sv-step:has(:focus-visible) { opacity: 1; pointer-events: auto; } /* Tab nunca cai num link invisível */
+
+/* mídia: a capa embaixo, o vídeo aparece por cima quando tem quadro */
+.sv-media, .sv-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; z-index: -1; object-fit: cover; pointer-events: none;
+}
+.sv-poster img { display: block; width: 100%; height: 100%; object-fit: inherit; }
+.sv[data-fit="contain"] :is(.sv-media, .sv-poster), .sv[data-alpha="stacked"] :is(.sv-media, .sv-poster) { object-fit: contain; }
+.sv-video, .sv-canvas { opacity: 0; transition: opacity .6s ease; }
+.sv-video.is-on, .sv-canvas.is-on { opacity: 1; }

@@ -12,6 +12,10 @@ tour de apartamento, carro passando, produto girando, filme em capítulos, objet
 > **Pedágio:** a skill é grátis. O pedágio não custa nada: é só seguir o [@mongarde no X](https://x.com/mongarde),
 > onde saem as próximas ferramentas e skills.
 
+> **Fork de Ângelo Gabriel Designer**, adaptado de [matheusmongarde/scroll-video](https://github.com/matheusmongarde/scroll-video) (MIT).
+> Mudou aqui: scripts em Node (Mac e Windows), celular sem prender a tela, versão parada como padrão seguro,
+> 720p com alvo de 3 MB e nenhum download de banco de vídeo. As demos continuam com o motor original.
+
 ## Exemplos
 
 | | |
@@ -25,22 +29,22 @@ Para ver ao vivo: `cd demos && python3 -m http.server 8787` e abra `http://127.0
 ## Instalar
 
 ```sh
-cp -R skills/scroll-video ~/.claude/skills/
+ln -s "$PWD/skills/scroll-video" ~/.claude/skills/scroll-video   # Windows: copie a pasta
 ```
 
-Precisa de `ffmpeg` (`brew install ffmpeg`) e Node 18+. Para sprites em WebP, `cwebp` (`brew install webp`).
+Precisa de `ffmpeg` (`brew install ffmpeg`) e Node 18+ (testes: 22+). Para sprites em WebP, `cwebp` (`brew install webp`).
 
 ## Usar
 
 No Claude Code, digite `/scroll-video` e diga o que quer ("landing de imobiliária com tour do apartamento").
-Sem vídeo, ela busca um no Pexels. A skill converte, monta a página e testa antes de entregar.
+A skill converte, monta a página e testa antes de entregar.
 
 Os conversores também rodam sozinhos:
 
 ```sh
 E=skills/scroll-video/engine
-$E/make-video.sh entrada.mp4 pagina/media/hero.mp4 1920 30          # computador + celular + capas
-$E/make-film.sh filme.mp4 4.8 0.8 graphite a.mp4 'b.mp4@6-16' c.mp4  # vários vídeos → um filme
+node $E/make-video.mjs entrada.mp4 pagina/media/hero.mp4            # computador + celular + capas
+node $E/make-film.mjs filme.mp4 4.8 0.8 graphite a.mp4 "b.mp4@6-16" c.mp4  # vários vídeos → um filme
 node $E/make-alpha.mjs objeto.mp4 media/obj.mp4 --key warm --track   # objeto recortado (transparência)
 ```
 
